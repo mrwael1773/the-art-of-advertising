@@ -232,10 +232,27 @@
           band.ink += row.count;
         });
         if (!bands.length) return;
-        const rangeCenterY = pixels.height / 2;
+        // Anchor the ink-band choice to the PDF text item's actual baseline.
+        // A Range rectangle can include the line below on some PDF.js spans;
+        // its geometric center is therefore not a reliable glyph-row reference.
+        const sourceItem = pageInfo.model.items[token.itemIndex];
+        const baselinePoint = sourceItem?.transform
+          ? pageInfo.model.viewport.convertToViewportPoint(
+              sourceItem.transform[4], sourceItem.transform[5]
+            )
+          : null;
+        const outputScaleY = pageInfo.canvas.height /
+          Math.max(1, pageInfo.model.viewport.height);
+        const itemHeight = Number(sourceItem?.height) || 0;
+        const expectedGlyphCenterY = baselinePoint
+          ? baselinePoint[1] * outputScaleY -
+            itemHeight * pageInfo.model.viewport.scale * outputScaleY * 0.48
+          : pixels.height / 2 + y0;
         const glyphBand = bands.reduce((best, band) => {
-          const distance = Math.abs((band.top + band.bottom + 1) / 2 - rangeCenterY);
-          const bestDistance = Math.abs((best.top + best.bottom + 1) / 2 - rangeCenterY);
+          const bandCenterY = y0 + (band.top + band.bottom + 1) / 2;
+          const bestCenterY = y0 + (best.top + best.bottom + 1) / 2;
+          const distance = Math.abs(bandCenterY - expectedGlyphCenterY);
+          const bestDistance = Math.abs(bestCenterY - expectedGlyphCenterY);
           return distance < bestDistance ||
             (distance === bestDistance && band.ink > best.ink) ? band : best;
         });
