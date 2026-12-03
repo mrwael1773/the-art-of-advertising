@@ -53,8 +53,9 @@
     const active = [];
     for (let y = 175; y < Math.min(475, height); y++) {
       let count = 0;
-      // Keep the scan inside the dialogue text column; the helicopter artwork sits to the right.
-      for (let x = 98; x < Math.min(490, width); x++) {
+      // The illustration overlaps only the upper dialogue rows; later text extends farther right.
+      const rowRight = y < 295 ? 490 : 620;
+      for (let x = 98; x < Math.min(rowRight, width); x++) {
         const p = (y * width + x) * 4;
         const lum = .299 * pixels[p] + .587 * pixels[p + 1] + .114 * pixels[p + 2];
         if (pixels[p + 3] > 0 && lum < 155) count++;
@@ -73,7 +74,8 @@
   function inkRuns(pixels, width, row, tolerance) {
     const runs = [];
     let start = -1, lastInk = -1;
-    for (let x = 98; x < Math.min(490, width); x++) {
+    const rowRight = row.bottom < 295 ? 490 : 620;
+    for (let x = 98; x < Math.min(rowRight, width); x++) {
       let ink = false;
       for (let y = row.top; y <= row.bottom; y++) {
         const p = (y * width + x) * 4;
