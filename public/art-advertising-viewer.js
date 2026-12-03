@@ -31,6 +31,7 @@
   const listenSelectedWord = document.getElementById("listen-selected-word");
   const translateSelectedWord = document.getElementById("translate-selected-word");
   const selectedWordTranslation = document.getElementById("selected-word-translation");
+  const backToReading = document.getElementById("back-to-reading");
   let selectedWordState = null;
   const sentences = Array.isArray(config.passageSentences) ? config.passageSentences : [];
   const supported = "speechSynthesis" in window &&
@@ -512,12 +513,26 @@
     }
     if (!rects.length) return;
     const pageRect = pageInfo.root.getBoundingClientRect();
+    const scaleX = pageRect.width / Math.max(1, pageInfo.root.offsetWidth);
     const scaleY = pageRect.height / Math.max(1, pageInfo.root.offsetHeight);
     const bottom = Math.max(...rects.map(rect => rect.bottom));
+    const sentenceLeft = Math.min(...rects.map(rect => rect.left));
+    const sentenceRight = Math.max(...rects.map(rect => rect.right));
+    const sentenceCenter = (sentenceLeft + sentenceRight) / 2;
+    const pageWidth = pageInfo.root.offsetWidth;
+    const maxPanelWidth = Math.max(1, Math.min(360, pageWidth - 16));
+    const sentenceWidth = (sentenceRight - sentenceLeft) / Math.max(0.001, scaleX);
+    const panelWidth = Math.min(maxPanelWidth, Math.max(Math.min(180, maxPanelWidth), sentenceWidth));
+    const panelLeft = Math.max(8, Math.min(
+      pageWidth - panelWidth - 8,
+      (sentenceCenter - pageRect.left) / Math.max(0.001, scaleX) - panelWidth / 2
+    ));
     selectedWordPanel.style.position = "absolute";
-    selectedWordPanel.style.left = "8px";
-    selectedWordPanel.style.right = "8px";
-    selectedWordPanel.style.top = ((bottom - pageRect.top) / scaleY + 8) + "px";
+    selectedWordPanel.style.left = panelLeft + "px";
+    selectedWordPanel.style.right = "auto";
+    selectedWordPanel.style.width = panelWidth + "px";
+    selectedWordPanel.style.maxWidth = "none";
+    selectedWordPanel.style.top = ((bottom - pageRect.top) / Math.max(0.001, scaleY) + 8) + "px";
     selectedWordPanel.style.zIndex = "8";
     if (selectedWordPanel.parentElement !== pageInfo.root) pageInfo.root.appendChild(selectedWordPanel);
   }
@@ -691,6 +706,16 @@
 
   listenSelectedWord?.addEventListener("click", speakSelectedWord);
   translateSelectedWord?.addEventListener("click", translateSelectedWordValue);
+  backToReading?.addEventListener("click", () => {
+    selectedWordState = null;
+    if (selectedWordPanel) selectedWordPanel.hidden = true;
+    if (selectedWordTranslation) {
+      selectedWordTranslation.hidden = true;
+      selectedWordTranslation.textContent = "";
+    }
+    if (selectedWordText) selectedWordText.textContent = "";
+    pageNodes.forEach(info => info.highlightLayer?.replaceChildren());
+  });
   playButton?.addEventListener("click", () => startAt(0));
   pauseButton?.addEventListener("click", () => {
     if (synth?.speaking) {
