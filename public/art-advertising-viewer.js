@@ -152,6 +152,90 @@
       const match = locateSentenceTokens(sentence, pageInfo.model.tokens);
       if (match.length) pageInfo.model.sentenceMatches.set(index, match);
     });
+    buildWordHitLayer(pageInfo);
+  }
+
+  // Build fixed SVG hit areas from the measured word rectangles. This mirrors
+  // World of Plastic: each word has its own stable hit target, so touch input
+  // never depends on Safari caret offsets or overlapping PDF text spans.
+  function buildWordHitLayer(pageInfo) {
+    if (!pageInfo.model) return;
+    const svgNS = "http://www.w3.org/2000/svg";
+    let svg = pageInfo.hitLayer;
+    if (!svg) {
+      svg = document.createElementNS(svgNS, "svg");
+      svg.classList.add("word-hit-layer");
+      svg.setAttribute("role", "group");
+      svg.setAttribute("aria-label", "مناطق الضغط على كلمات القطعة");
+      svg.addEventListener("click", event => {
+        const target = event.target.closest(".word-hit");
+        if (!target) return;
+        const sentenceIndex = Number(target.dataset.sentenceIndex);
+        const wordIndex = Number(target.dataset.wordIndex);
+        if (!Number.isInteger(sentenceIndex) || !Number.isInteger(wordIndex)) return;
+        showSelectedWord(pageInfo, sentenceIndex, wordIndex);
+        startAt(sentenceIndex, wordIndex);
+      });
+      svg.addEventListener("keydown", event => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const target = event.target.closest(".word-hit");
+        if (!target) return;
+        event.preventDefault();
+        const sentenceIndex = Number(target.dataset.sentenceIndex);
+        const wordIndex = Number(target.dataset.wordIndex);
+        if (!Number.isInteger(sentenceIndex) || !Number.isInteger(wordIndex)) return;
+        showSelectedWord(pageInfo, sentenceIndex, wordIndex);
+        startAt(sentenceIndex, wordIndex);
+      });
+      pageInfo.root.appendChild(svg);
+      pageInfo.hitLayer = svg;
+    }
+
+    const viewport = pageInfo.model.viewport;
+    const pageRect = pageInfo.root.getBoundingClientRect();
+    if (!pageRect.width || !pageRect.height) return;
+    svg.setAttribute("viewBox", `0 0 ${viewport.width} ${viewport.height}`);
+    svg.replaceChildren();
+
+    for (const [sentenceIndex, tokens] of pageInfo.model.sentenceMatches) {
+      tokens.forEach((token, wordIndex) => {
+        const textNode = pageInfo.model.textDivs[token.itemIndex]?.firstChild;
+        if (!textNode || textNode.nodeType !== Node.TEXT_NODE ||
+            token.start < 0 || token.end > textNode.length || token.end <= token.start) return;
+        const range = document.createRange();
+        try {
+          range.setStart(textNode, token.start);
+          range.setEnd(textNode, token.end);
+        } catch { return; }
+
+        const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
+        rects.forEach((rect, fragmentIndex) => {
+          const scaleX = viewport.width / pageRect.width;
+          const scaleY = viewport.height / pageRect.height;
+          const measuredLeft = (rect.left - pageRect.left) * scaleX;
+          const measuredTop = (rect.top - pageRect.top) * scaleY;
+          const measuredWidth = rect.width * scaleX;
+          const measuredHeight = rect.height * scaleY;
+          const hitWidth = Math.max(8, measuredWidth);
+          const hitHeight = Math.max(12, measuredHeight);
+          const x = Math.max(0, measuredLeft - (hitWidth - measuredWidth) / 2);
+          const y = Math.max(0, measuredTop - (hitHeight - measuredHeight) / 2);
+          const hit = document.createElementNS(svgNS, "rect");
+          hit.setAttribute("class", "word-hit");
+          hit.setAttribute("x", String(x));
+          hit.setAttribute("y", String(y));
+          hit.setAttribute("width", String(Math.min(viewport.width - x, hitWidth)));
+          hit.setAttribute("height", String(Math.min(viewport.height - y, hitHeight)));
+          hit.dataset.sentenceIndex = String(sentenceIndex);
+          hit.dataset.wordIndex = String(wordIndex);
+          hit.setAttribute("role", "button");
+          hit.setAttribute("aria-label", "تحديد كلمة " + range.toString());
+          hit.setAttribute("aria-pressed", "false");
+          hit.setAttribute("tabindex", fragmentIndex === 0 ? "0" : "-1");
+          svg.appendChild(hit);
+        });
+      });
+    }
   }
 
   function clearHighlight() {
@@ -470,115 +554,6 @@
     selectedWordTranslation.hidden = false;
   }
 
-  function handlePageTap(pageInfo, event) {
-    if (!supported || !pageInfo.model) return;
-
-    const x = Number(event.clientX);
-    const y = Number(event.clientY);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-
-    // If the finger is still inside the previously selected word, keep that
-    // exact word. Safari can report the trailing caret boundary on a repeated
-    // tap, which otherwise gets interpreted as the following sentence.
-    let selected = null;
-    const previous = selectedWordState;
-    if (previous?.pageInfo === pageInfo) {
-      const previousToken = pageInfo.model.sentenceMatches
-        .get(previous.sentenceIndex)?.[previous.wordIndex];
-      const previousNode = previousToken &&
-        pageInfo.model.textDivs[previousToken.itemIndex]?.firstChild;
-      if (previousNode?.nodeType === Node.TEXT_NODE &&
-          previousToken.start >= 0 && previousToken.end <= previousNode.length &&
-          previousToken.end > previousToken.start) {
-        const previousRange = document.createRange();
-        try {
-          previousRange.setStart(previousNode, previousToken.start);
-          previousRange.setEnd(previousNode, previousToken.end);
-          const stillOnPreviousWord = Array.from(previousRange.getClientRects()).some(rect =>
-            rect.width > 0 && rect.height > 0 &&
-            x >= rect.left - 2 && x <= rect.right + 2 &&
-            y >= rect.top - 2 && y <= rect.bottom + 2
-          );
-          if (stillOnPreviousWord) {
-            selected = {
-              sentenceIndex: previous.sentenceIndex,
-              wordIndex: previous.wordIndex
-            };
-          }
-        } catch {
-          // Continue with normal hit-testing if the previous range is stale.
-        }
-      }
-    }
-
-    // Ask the browser which exact text character is under the finger.
-    // This avoids choosing an adjacent sentence from overlapping PDF.js
-    // span rectangles, a known source of first-tap mis-targeting on iOS.
-    let caret = null;
-    try {
-      if (document.caretPositionFromPoint) {
-        const position = document.caretPositionFromPoint(x, y);
-        if (position) caret = { node: position.offsetNode, offset: position.offset };
-      } else if (document.caretRangeFromPoint) {
-        const range = document.caretRangeFromPoint(x, y);
-        if (range) caret = { node: range.startContainer, offset: range.startOffset };
-      }
-    } catch {
-      caret = null;
-    }
-
-    if (!selected && caret?.node?.nodeType === Node.TEXT_NODE) {
-      const span = caret.node.parentElement?.closest("[data-pdf-item-index]");
-      const itemIndex = Number(span?.dataset.pdfItemIndex);
-      if (Number.isInteger(itemIndex)) {
-        for (const [sentenceIndex, tokens] of pageInfo.model.sentenceMatches) {
-          const wordIndex = tokens.findIndex(token =>
-            token.itemIndex === itemIndex &&
-            caret.offset >= token.start &&
-            caret.offset <= token.end
-          );
-          if (wordIndex >= 0) {
-            selected = { sentenceIndex, wordIndex };
-            break;
-          }
-        }
-      }
-    }
-
-    // Fallback for browsers that cannot expose a caret in the transparent
-    // PDF text layer. Restrict candidates to the tapped line and choose the
-    // closest word center; never select the next sentence by array order.
-    if (!selected) {
-      let bestDistance = Infinity;
-      for (const [sentenceIndex, tokens] of pageInfo.model.sentenceMatches) {
-        for (let wordIndex = 0; wordIndex < tokens.length; wordIndex++) {
-          const token = tokens[wordIndex];
-          const textNode = pageInfo.model.textDivs[token.itemIndex]?.firstChild;
-          if (!textNode || textNode.nodeType !== Node.TEXT_NODE ||
-              token.start < 0 || token.end > textNode.length || token.end <= token.start) continue;
-          const range = document.createRange();
-          try {
-            range.setStart(textNode, token.start);
-            range.setEnd(textNode, token.end);
-          } catch { continue; }
-          for (const rect of Array.from(range.getClientRects())) {
-            if (rect.width <= 0 || rect.height <= 0 ||
-                y < rect.top || y > rect.bottom || x < rect.left - 2 || x > rect.right + 2) continue;
-            const distance = Math.abs(x - (rect.left + rect.right) / 2);
-            if (distance < bestDistance) {
-              bestDistance = distance;
-              selected = { sentenceIndex, wordIndex };
-            }
-          }
-        }
-      }
-    }
-
-    if (!selected) return;
-    showSelectedWord(pageInfo, selected.sentenceIndex, selected.wordIndex);
-    startAt(selected.sentenceIndex, selected.wordIndex);
-  }
-
   async function initialize() {
     if (!window.pdfjsLib || !pdfUrl) {
       setStatus("تعذر تشغيل عارض صفحات الكتاب. افتح ملف الكتاب الأصلي من الرابط أعلاه.");
@@ -610,30 +585,6 @@
       } else {
         setStatus("الصفحتان الأصليتان جاهزتان. اضغط أي جملة في الصفحة للاستماع إليها، أو استخدم أزرار التشغيل.");
       }
-      pageNodes.forEach(info => {
-        // Mobile Safari's touch-generated click can be retargeted or omitted
-        // after text selection. Handle the actual touch pointer release.
-        info.lastTouchPoint = null;
-        info.layer.addEventListener("pointerup", event => {
-          if (event.pointerType !== "touch") return;
-          // iOS Safari may retarget the compatibility click to a different
-          // text span and slightly change its coordinates. The touch has
-          // already been handled above, so suppress the following click
-          // regardless of its target/coordinates to avoid a second selection.
-          info.lastTouchPoint = { time: Date.now() };
-          handlePageTap(info, event);
-        });
-        // Keep ordinary mouse/keyboard activation, but never process the
-        // synthetic click generated after a touch pointerup.
-        info.layer.addEventListener("click", event => {
-          if (info.lastTouchPoint) {
-            const touchAge = Date.now() - info.lastTouchPoint.time;
-            info.lastTouchPoint = null;
-            if (touchAge < 1000) return;
-          }
-          handlePageTap(info, event);
-        });
-      });
       const hash = decodeURIComponent(location.hash.slice(1));
       if (hash.startsWith("sentence-")) showEvidenceSentence(hash.slice("sentence-".length));
       lastWidth = Math.max(260, (pageNodes[0].root.parentElement?.clientWidth || 900) - 28);
