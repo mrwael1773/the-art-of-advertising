@@ -158,3 +158,11 @@
 .pdf-page .word-hit-layer{position:absolute;z-index:2;inset:0;display:block;width:100%;height:100%;overflow:visible;touch-action:manipulation}
 .pdf-page .word-hit{fill:transparent;stroke:transparent;pointer-events:all;cursor:pointer}
 .pdf-page .word-hit:focus-visible{fill:rgba(36,87,166,.12);stroke:#2457a6;stroke-width:1.5;outline:none}
+
+
+/* Place the selection tools immediately beneath the selected sentence. */
+.pdf-page{overflow:visible}
+.source-page{overflow:visible}
+.pdf-page .word-hit-layer{overflow:hidden}
+.pdf-page .sentence-highlight{position:absolute;display:block;pointer-events:none;background:rgba(35,35,35,.24);border-radius:2px;mix-blend-mode:multiply}
+.pdf-page .selected-word-panel{box-sizing:border-box;max-width:420px;margin:0 auto;padding:11px 12px;border:1px solid #cbd8e8;border-radius:12px;background:#f7faff;color:#17263c;box-shadow:0 8px 22px #0002}
