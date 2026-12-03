@@ -19,6 +19,12 @@
   const pauseButton = document.getElementById("pause-reading");
   const resumeButton = document.getElementById("resume-reading");
   const stopButton = document.getElementById("stop-reading");
+  const selectedWordPanel = document.getElementById("selected-word-panel");
+  const selectedWordText = document.getElementById("selected-word-text");
+  const listenSelectedWord = document.getElementById("listen-selected-word");
+  const translateSelectedWord = document.getElementById("translate-selected-word");
+  const selectedWordTranslation = document.getElementById("selected-word-translation");
+  let selectedWordState = null;
   const sentences = Array.isArray(config.passageSentences) ? config.passageSentences : [];
   const supported = "speechSynthesis" in window &&
     typeof window.SpeechSynthesisUtterance === "function";
@@ -428,6 +434,86 @@
     speakFrom(Math.max(0, index), queueToken, Math.max(0, wordIndex));
   }
 
+  function readTokenText(pageInfo, token) {
+    const node = pageInfo.model.textDivs[token.itemIndex]?.firstChild;
+    if (!node || node.nodeType !== Node.TEXT_NODE ||
+        token.start < 0 || token.end > node.length || token.end <= token.start) return "";
+    const range = document.createRange();
+    try {
+      range.setStart(node, token.start);
+      range.setEnd(node, token.end);
+      return range.toString();
+    } catch {
+      return "";
+    }
+  }
+
+  function showSelectedWord(pageInfo, sentenceIndex, wordIndex) {
+    const tokens = pageInfo.model?.sentenceMatches.get(sentenceIndex);
+    const token = tokens?.[wordIndex];
+    const word = token ? readTokenText(pageInfo, token) : "";
+    if (!word || !selectedWordPanel || !selectedWordText) return;
+    selectedWordState = { pageInfo, sentenceIndex, wordIndex, word };
+    selectedWordText.textContent = word;
+    if (selectedWordTranslation) {
+      selectedWordTranslation.hidden = true;
+      selectedWordTranslation.textContent = "";
+    }
+    selectedWordPanel.hidden = false;
+  }
+
+  function speakSelectedWord() {
+    if (!supported || !selectedWordState) return;
+    const { sentenceIndex, wordIndex, word } = selectedWordState;
+    queueToken++;
+    const token = queueToken;
+    activeUtterance = null;
+    synth.cancel();
+    currentIndex = sentenceIndex;
+    if (!highlightSpokenWord(sentenceIndex, wordIndex)) return;
+    const utterance = new SpeechSynthesisUtterance(word);
+    utterance.lang = "en-US";
+    utterance.rate = getRate();
+    activeUtterance = utterance;
+    utterance.onstart = () => {
+      if (token === queueToken && activeUtterance === utterance) {
+        highlightSpokenWord(sentenceIndex, wordIndex);
+      }
+    };
+    utterance.onend = () => {
+      if (token !== queueToken || activeUtterance !== utterance) return;
+      activeUtterance = null;
+      currentIndex = -1;
+      clearHighlight();
+      setStatus("انتهى نطق الكلمة المحددة.");
+    };
+    utterance.onerror = event => {
+      if (token !== queueToken || activeUtterance !== utterance ||
+          event.error === "canceled" || event.error === "interrupted") return;
+      activeUtterance = null;
+      currentIndex = -1;
+      clearHighlight();
+      setStatus("تعذر نطق الكلمة المحددة. حاول مرة أخرى.");
+    };
+    setStatus("يُنطق الآن: " + word);
+    synth.speak(utterance);
+  }
+
+  function translateSelectedWordValue() {
+    if (!selectedWordState || !selectedWordTranslation) return;
+    const dictionary = config.wordMeanings || {};
+    const word = selectedWordState.word;
+    const key = normalizeToken(word).replace(/'s$/, "");
+    let meaning = dictionary[key];
+    if (!meaning && key.includes("-")) {
+      meaning = key.split("-").map(part => dictionary[part]).filter(Boolean).join(" – ");
+    }
+    selectedWordTranslation.textContent = meaning
+      ? word + " = " + meaning
+      : "لا تتوفر ترجمة لهذه الكلمة في قاموس الدرس حاليًا.";
+    selectedWordTranslation.hidden = false;
+  }
+
   function handlePageTap(pageInfo, event) {
     if (!supported || !pageInfo.model) return;
 
@@ -494,6 +580,7 @@
 
     // No fallback to another span: a tap outside a mapped word is ignored.
     if (selected && selectedScore <= 18) {
+      showSelectedWord(pageInfo, selected.sentenceIndex, selected.wordIndex);
       startAt(selected.sentenceIndex, selected.wordIndex);
     }
   }
@@ -562,6 +649,8 @@
     }
   }
 
+  listenSelectedWord?.addEventListener("click", speakSelectedWord);
+  translateSelectedWord?.addEventListener("click", translateSelectedWordValue);
   playButton?.addEventListener("click", () => startAt(0));
   pauseButton?.addEventListener("click", () => {
     if (synth?.speaking) {
