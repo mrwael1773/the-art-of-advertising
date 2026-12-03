@@ -639,19 +639,20 @@
         info.lastTouchPoint = null;
         info.layer.addEventListener("pointerup", event => {
           if (event.pointerType !== "touch") return;
-          info.lastTouchPoint = { x: event.clientX, y: event.clientY };
+          // iOS Safari may retarget the compatibility click to a different
+          // text span and slightly change its coordinates. The touch has
+          // already been handled above, so suppress the following click
+          // regardless of its target/coordinates to avoid a second selection.
+          info.lastTouchPoint = { time: Date.now() };
           handlePageTap(info, event);
         });
-        // Keep ordinary mouse/keyboard activation, but do not process the
-        // synthetic click that follows a touch pointerup.
+        // Keep ordinary mouse/keyboard activation, but never process the
+        // synthetic click generated after a touch pointerup.
         info.layer.addEventListener("click", event => {
           if (info.lastTouchPoint) {
-            const sameTouch = Math.hypot(
-              event.clientX - info.lastTouchPoint.x,
-              event.clientY - info.lastTouchPoint.y
-            ) <= 3;
+            const touchAge = Date.now() - info.lastTouchPoint.time;
             info.lastTouchPoint = null;
-            if (sameTouch) return;
+            if (touchAge < 1000) return;
           }
           handlePageTap(info, event);
         });
