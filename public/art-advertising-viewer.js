@@ -473,40 +473,69 @@
   function handlePageTap(pageInfo, event) {
     if (!supported || !pageInfo.model) return;
 
-    // Resolve the tap against each mapped word's own Range rectangle.
-    // Do not preselect a PDF.js text span: on mobile Safari adjacent spans can
-    // overlap or receive a retargeted pointer, causing the next sentence word
-    // to win even when the user tapped the intended word.
     const x = Number(event.clientX);
     const y = Number(event.clientY);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
+    // Ask the browser which exact text character is under the finger.
+    // This avoids choosing an adjacent sentence from overlapping PDF.js
+    // span rectangles, a known source of first-tap mis-targeting on iOS.
+    let caret = null;
+    try {
+      if (document.caretPositionFromPoint) {
+        const position = document.caretPositionFromPoint(x, y);
+        if (position) caret = { node: position.offsetNode, offset: position.offset };
+      } else if (document.caretRangeFromPoint) {
+        const range = document.caretRangeFromPoint(x, y);
+        if (range) caret = { node: range.startContainer, offset: range.startOffset };
+      }
+    } catch {
+      caret = null;
+    }
+
     let selected = null;
-    let selectedArea = Infinity;
-    for (const [sentenceIndex, tokens] of pageInfo.model.sentenceMatches) {
-      for (let wordIndex = 0; wordIndex < tokens.length; wordIndex++) {
-        const token = tokens[wordIndex];
-        const textNode = pageInfo.model.textDivs[token.itemIndex]?.firstChild;
-        if (!textNode || textNode.nodeType !== Node.TEXT_NODE ||
-            token.start < 0 || token.end > textNode.length || token.end <= token.start) continue;
-
-        const range = document.createRange();
-        try {
-          range.setStart(textNode, token.start);
-          range.setEnd(textNode, token.end);
-        } catch {
-          continue;
-        }
-
-        for (const rect of Array.from(range.getClientRects())) {
-          if (rect.width <= 0 || rect.height <= 0) continue;
-          // A tap must land inside the actual word rectangle. Never fall back
-          // to a nearby word, which is how a tap could jump to adjacent text.
-          if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
-          const area = rect.width * rect.height;
-          if (area < selectedArea) {
-            selectedArea = area;
+    if (caret?.node?.nodeType === Node.TEXT_NODE) {
+      const span = caret.node.parentElement?.closest("[data-pdf-item-index]");
+      const itemIndex = Number(span?.dataset.pdfItemIndex);
+      if (Number.isInteger(itemIndex)) {
+        for (const [sentenceIndex, tokens] of pageInfo.model.sentenceMatches) {
+          const wordIndex = tokens.findIndex(token =>
+            token.itemIndex === itemIndex &&
+            caret.offset >= token.start &&
+            caret.offset < token.end
+          );
+          if (wordIndex >= 0) {
             selected = { sentenceIndex, wordIndex };
+            break;
+          }
+        }
+      }
+    }
+
+    // Fallback for browsers that cannot expose a caret in the transparent
+    // PDF text layer. Restrict candidates to the tapped line and choose the
+    // closest word center; never select the next sentence by array order.
+    if (!selected) {
+      let bestDistance = Infinity;
+      for (const [sentenceIndex, tokens] of pageInfo.model.sentenceMatches) {
+        for (let wordIndex = 0; wordIndex < tokens.length; wordIndex++) {
+          const token = tokens[wordIndex];
+          const textNode = pageInfo.model.textDivs[token.itemIndex]?.firstChild;
+          if (!textNode || textNode.nodeType !== Node.TEXT_NODE ||
+              token.start < 0 || token.end > textNode.length || token.end <= token.start) continue;
+          const range = document.createRange();
+          try {
+            range.setStart(textNode, token.start);
+            range.setEnd(textNode, token.end);
+          } catch { continue; }
+          for (const rect of Array.from(range.getClientRects())) {
+            if (rect.width <= 0 || rect.height <= 0 ||
+                y < rect.top || y > rect.bottom || x < rect.left - 2 || x > rect.right + 2) continue;
+            const distance = Math.abs(x - (rect.left + rect.right) / 2);
+            if (distance < bestDistance) {
+              bestDistance = distance;
+              selected = { sentenceIndex, wordIndex };
+            }
           }
         }
       }
