@@ -53,7 +53,8 @@
     const active = [];
     for (let y = 175; y < Math.min(475, height); y++) {
       let count = 0;
-      for (let x = 98; x < Math.min(620, width); x++) {
+      // Keep the scan inside the dialogue text column; the helicopter artwork sits to the right.
+      for (let x = 98; x < Math.min(490, width); x++) {
         const p = (y * width + x) * 4;
         const lum = .299 * pixels[p] + .587 * pixels[p + 1] + .114 * pixels[p + 2];
         if (pixels[p + 3] > 0 && lum < 155) count++;
@@ -72,7 +73,7 @@
   function inkRuns(pixels, width, row, tolerance) {
     const runs = [];
     let start = -1, lastInk = -1;
-    for (let x = 98; x < Math.min(620, width); x++) {
+    for (let x = 98; x < Math.min(490, width); x++) {
       let ink = false;
       for (let y = row.top; y <= row.bottom; y++) {
         const p = (y * width + x) * 4;
@@ -117,6 +118,7 @@
         for (let r = 0; r < expectedRows[lineIndex]; r++) {
           const row = rows[rowCursor++];
           let runs = inkRuns(pixels, width, row, tolerance);
+          // Every dialogue row begins with a printed speaker label; exclude it from word mapping.
           if (r === 0) runs = runs.filter(run => run.left >= 148);
           for (const run of runs) mapped.push({ run, row });
         }
