@@ -152,3 +152,9 @@
 
 /* Selected-word tools, matching the interactive reading flow. */
 .selected-word-panel{display:grid;gap:10px;margin-top:12px;padding:14px 16px;border:1px solid #cbd8e8;border-radius:13px;background:#f7faff;color:#17263c}.selected-word-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.selected-word-heading strong{font-size:18px;direction:ltr}.selected-word-heading span{color:#68778d;font-size:12px}.selected-word-actions{display:flex;flex-wrap:wrap;gap:8px}.selected-word-actions button{border:1px solid #cbd6e5;border-radius:9px;padding:8px 13px;background:#fff;color:#17365d;font:inherit;font-weight:700;cursor:pointer}.selected-word-actions button:focus-visible{outline:3px solid #7db4ff;outline-offset:2px}.selected-word-translation{margin:0;padding:9px 11px;border-radius:9px;background:#eaf1fb;color:#17365d;line-height:1.8}@media(max-width:520px){.selected-word-panel{padding:12px}.selected-word-actions{display:grid;grid-template-columns:1fr 1fr}.selected-word-actions button{font-size:13px;padding:9px 6px}}
+
+/* Stable per-word SVG hit areas, following the World of Plastic reader model. */
+.pdf-page .textLayer,.pdf-page .textLayer span{pointer-events:none!important}
+.pdf-page .word-hit-layer{position:absolute;z-index:2;inset:0;display:block;width:100%;height:100%;overflow:visible;touch-action:manipulation}
+.pdf-page .word-hit{fill:transparent;stroke:transparent;pointer-events:all;cursor:pointer}
+.pdf-page .word-hit:focus-visible{fill:rgba(36,87,166,.12);stroke:#2457a6;stroke-width:1.5;outline:none}
