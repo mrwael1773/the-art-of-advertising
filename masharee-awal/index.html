@@ -2,15 +2,20 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="conversation-interactions.css">
 <title>المحادثة التفاعلية - صفحة 59</title>
 <style>
 *{box-sizing:border-box}body{margin:0;padding:14px;background:#f3f5f8;color:#172033;font-family:system-ui,Tahoma,sans-serif}
 main{max-width:850px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;gap:10px}h1{font-size:1.2rem}
-.controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:11px 15px;background:#155e75;color:white;cursor:pointer}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:11px 15px;background:#155e75;color:white;cursor:pointer}.speed-control{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;padding:10px 13px;border-radius:10px;margin:10px 0 14px}.speed-control input{width:min(220px,48vw);accent-color:#155e75}.speed-control output{font-weight:800;min-width:3.5em;text-align:center}
 .secondary{background:#e2e8f0;color:#172033}button:disabled{opacity:.45;cursor:not-allowed}
 .page{position:relative;max-width:790px;margin:auto;background:white;line-height:0;box-shadow:0 8px 24px #0001;overflow:hidden}
-.page img{width:100%;height:auto;display:block}.hot{position:absolute;border:2px solid transparent;border-radius:5px;background:transparent;padding:0;min-width:0;min-height:0}
-.hot:focus-visible{outline:3px solid #2563eb;outline-offset:1px}.hot.selected{background:#facc1550;border-color:#ca8a04}.hot.active{background:#22c55e55;border-color:#15803d}
+.page img{width:100%;height:auto;display:block}
+.hot{position:absolute;border:0;border-radius:1px;background:transparent;padding:0;min-width:0;min-height:0;cursor:pointer;opacity:1;mix-blend-mode:normal}
+.hot:focus-visible{outline:2px solid #2563eb;outline-offset:1px}
+.hot.selected{background:transparent}
+.hot.active{background:transparent;mix-blend-mode:normal;box-shadow:none}
+.word-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}.word-highlight{fill:rgba(35,35,35,.24);stroke:none;rx:2}
 .status{max-width:790px;margin:12px auto;padding:12px;background:white;border-radius:10px;color:#475569;line-height:1.6}
 .note{font-size:.88rem;color:#64748b;margin:8px 0}
 </style></head>
@@ -21,51 +26,155 @@ main{max-width:850px;margin:auto}header{display:flex;justify-content:space-betwe
 <button class="secondary" id="pause" disabled>إيقاف مؤقت</button>
 <button class="secondary" id="stop" disabled>إيقاف</button>
 </div>
+<div class="speed-control"><label for="speed">سرعة الصوت</label><input id="speed" type="range" min="0.25" max="1" step="0.05" value="1"><output id="speedValue" for="speed">1.0×</output><span class="note">0.25× بطيء جدًا — 1× السرعة الطبيعية</span></div>
+<audio id="omarAudio" preload="auto" src="https://resource2.heygen.ai/text_to_speech/e5985a6c5fcb4e1d9247c437a6067191/c30ecab014cb4a8d816d07f6b2b625c8/id=7184660b9fed43cfb48cb23227905644.wav"></audio>
+<audio id="adnanAudio" preload="auto" src="https://resource2.heygen.ai/text_to_speech/e5985a6c5fcb4e1d9247c437a6067191/80b17a1be1594e578b92c0ddf4a37fc8/id=1961e5c548fd4cc888f3965416e7a7f7.wav"></audio>
 <div class="page" id="page"><img src="conversation-page-59.jpg" alt="صفحة الكتاب الأصلية للمحادثة" onerror="document.querySelector('#status').textContent='تعذر تحميل صورة الصفحة. تحقق من الاتصال ثم أعد تحميل الموقع.'"></div>
+<section id="selection-panel" class="selection-panel" hidden aria-live="polite">
+<div id="selected-text" class="selected-text"></div>
+<div class="selection-actions">
+<button id="selection-listen" class="mini-button" type="button">سماع</button>
+<button id="selection-translate" class="mini-button" type="button">ترجمة</button>
+<button id="selection-back" class="mini-button secondary" type="button">رجوع للقراءة</button>
+</div>
+<p id="selection-translation" class="selection-translation" hidden></p>
+</section>
 <div class="status" id="status" aria-live="polite">اضغط زر الاستماع أو اضغط على موضع جملة في الصفحة لسماعها وحدها.</div>
-<p class="note">يُخصص صوت إنجليزي مستقل لكل شخصية عند توفر صوتين مختلفين في الجهاز. إذا كان الجهاز يوفر صوتًا واحدًا فقط فسيظهر تنبيه، ولن ندّعي أن الصوتين مختلفان فعليًا.</p>
+<p class="note">تُستخدم تسجيلات HeyGen الطبيعية بصوتين مختلفين لعدنان وعمر.</p>
 </main>
 <script>
 const lines=[
-["Adnan","Hi, Omar. What are you up to?",[13,16.9,62,2.1]],
-["Omar","I'm turning off my alarm.",[13,18.9,62,2.0]],
-["Adnan","What on earth is that?",[13,20.9,62,2.0]],
-["Omar","It's the new flying helicopter alarm. It runs on rechargeable batteries! It's the best alarm clock I've ever had.",[13,22.8,64,4.7]],
-["Adnan","How does it work?",[13,28.5,62,2.0]],
-["Omar","You see, the top part, in other words the flying part, is placed on a base. The alarm is set and when it goes off the top part flies off the base. It is made to fly in order to make you get up, catch it, and put it back on its base.",[13,30.4,64,6.5]],
-["Adnan","And why is it here?",[13,36.7,62,2.0]],
-["Omar","Well, you know how it is when you have a lot to do at work and you also have to attend meetings. I don't have an assistant so if I am working on an important project I forget. The flying alarm can solve the problem. I set it in time for any meeting or conference that I have and I don't have to worry. What do you think?",[13,38.5,64,7.0]]
+["Adnan","Hi, Omar. What are you up to?",[[19.1,19.34,20.5,1.7]]],
+["Omar","I'm turning off my alarm.",[[19.1,21.09,18.5,1.7]]],
+["Adnan","What on earth is that?",[[19.1,22.75,18.0,1.7]]],
+["Omar","It's the new flying helicopter alarm. It runs on rechargeable batteries! It's the best alarm clock I've ever had.",[[19.1,24.51,41.0,1.7],[19.1,26.17,33.0,1.7]],[0.56,0.44]],
+["Adnan","How does it work?",[[19.1,27.93,16.0,1.7]]],
+["Omar","You see, the top part, in other words the flying part, is placed on a base. The alarm is set and when it goes off the top part flies off the base. It is made to fly in order to make you get up, catch it, and put it back on its base.",[[19.1,29.69,58.0,1.7],[19.1,31.35,55.0,1.7],[19.1,33.11,50.0,1.7]],[0.36,0.34,0.30]],
+["Adnan","And why is it here?",[[19.1,34.86,17.0,1.7]]],
+["Omar","Well, you know how it is when you have a lot to do at work and you also have to attend meetings. I don't have an assistant so if I am working on an important project I forget. The flying alarm can solve the problem. I set it in time for any meeting or conference that I have and I don't have to worry. What do you think?",[[19.1,36.62,60.0,1.7],[19.1,38.28,58.0,1.7],[19.1,40.04,56.5,1.7],[19.1,41.80,58.5,1.7],[19.1,43.46,17.0,1.7]],[0.24,0.22,0.20,0.22,0.12]]
 ];
 const $=s=>document.querySelector(s),page=$("#page"),status=$("#status"),pauseBtn=$("#pause"),stopBtn=$("#stop"),spots=[];
+const wordRows=[
+["Hi, Omar. What are you up to?"],
+["I'm turning off my alarm."],
+["What on earth is that?"],
+["It's the new flying helicopter alarm. It runs on rechargeable","batteries! It's the best alarm clock I've ever had."],
+["How does it work?"],
+["You see, the top part, in other words the flying part, is placed on a base. The","alarm is set and when it goes off the top part flies off the base. It is made to","fly in order to make you get up, catch it, and put it back on its base."],
+["And why is it here?"],
+["Well, you know how it is when you have a lot to do at work and you also","have to attend meetings. I don't have an assistant so if I am working on an","important project I forget. The flying alarm can solve the problem. I set it in","time for any meeting or conference that I have and I don't have to worry.","What do you think?"]
+];
+const wordSvg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+wordSvg.setAttribute("class","word-layer");wordSvg.setAttribute("viewBox","0 0 790 1024");wordSvg.setAttribute("preserveAspectRatio","none");page.append(wordSvg);
+const svg=wordSvg,wordRects=[];
+const measureCanvas=document.createElement("canvas"),measure=measureCanvas.getContext("2d");
+const wordMarks=[],rowY=[210,228,245,263,280,298,316,333,351,369,387,404,422,440,457];
+measure.font="12px Arial";
+let globalRow=0;
+wordRows.forEach((rows,lineIndex)=>{const marks=[];rows.forEach(rowText=>{
+ let x=153;const words=[...rowText.matchAll(/\S+/g)];
+ words.forEach((m,index)=>{const w=measure.measureText(m[0]).width;const rect=document.createElementNS("http://www.w3.org/2000/svg","rect");
+ rect.setAttribute("class","word-highlight");rect.setAttribute("x",x.toFixed(2));rect.setAttribute("y",(rowY[globalRow]-10).toFixed(2));rect.setAttribute("width",Math.max(3,w).toFixed(2));rect.setAttribute("height","14");rect.style.display="none";wordSvg.append(rect);
+ marks.push({rect,start:globalRow,word:m[0]});x+=w+measure.measureText(" ").width;
+ });globalRow++;
+ });wordMarks.push(marks);});
+function markWordProgress(i,progress){
+ const marks=wordRects.filter(m=>m.line===i).sort((a,b)=>a.start-b.start);
+ if(!marks.length)return;
+ const words=marks.map(m=>lines[i][1].slice(m.start,m.end));
+ const total=words.reduce((n,w)=>n+w.length,0);
+ const target=Math.min(total-1,Math.floor(Math.max(0,Math.min(.999,progress))*total));
+ let cursor=0,chosen=0;
+ for(let n=0;n<words.length;n++){cursor+=words[n].length;if(target<cursor){chosen=n;break;}}
+ marks.forEach((m,n)=>m.rect.style.display=n===chosen?"":"none");
+}
+function clearWordMarks(){wordRects.forEach(m=>m.rect.style.display="none");}
+
 lines.forEach((line,i)=>{
- const b=document.createElement("button");b.type="button";b.className="hot";
- b.setAttribute("aria-label","تشغيل جملة "+(i+1)+" — "+line[0]);
- const [x,y,w,h]=line[2];Object.assign(b.style,{left:x+"%",top:y+"%",width:w+"%",height:h+"%"});
- b.addEventListener("click",()=>speak(i));page.append(b);spots.push(b);
+ const group=[];
+ line[2].forEach(([x,y,w,h],row)=>{
+  const b=document.createElement("button");b.type="button";b.className="hot";
+  b.setAttribute("aria-label",row===0?"تشغيل جملة "+(i+1)+" — "+line[0]:"السطر "+(row+1)+" من الجملة "+(i+1));
+  Object.assign(b.style,{left:x+"%",top:y+"%",width:w+"%",height:(h*0.72)+"%"});
+  b.addEventListener("click",()=>speak(i));page.append(b);group.push(b);
+ });
+ spots.push(group);
 });
-let voices=[],token=0,current=-1,mode="idle";
-function loadVoices(){voices=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));if(voices.length<2)status.textContent="تنبيه: جهازك يوفر صوتًا إنجليزيًا واحدًا فقط؛ سيُستخدم اختلاف بسيط في طبقة الصوت مؤقتًا. للحصول على صوتين مختلفين فعلًا، يجب أن يوفر الجهاز صوتين إنجليزيين."; }
+let voices=[],token=0,current=-1,mode="idle",activeRow=-1,audioFrame=0,resumeTicker=null;
+function stopAudioTicker(){if(audioFrame)cancelAnimationFrame(audioFrame);audioFrame=0;resumeTicker=null;}
+const omarAudio=$("#omarAudio"),adnanAudio=$("#adnanAudio");
+const omarRanges={1:[0,1.30],3:[1.35,7.92],5:[8.15,21.14],7:[21.45,38.65]};
+const adnanRanges={0:[0,2.197],2:[2.20,3.712],4:[3.75,4.864],6:[4.80,5.75]};
+const speed=$("#speed"),speedValue=$("#speedValue");
+speed.addEventListener("input",()=>{speedValue.value=Number(speed.value).toFixed(1)+"×";speedValue.textContent=speedValue.value;omarAudio.playbackRate=Number(speed.value);adnanAudio.playbackRate=Number(speed.value);});
+function loadVoices(){voices=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));}
+function scoreVoice(v,role){
+ const n=(v.name+" "+v.voiceURI).toLowerCase();let s=0;
+ if(/enhanced|premium|natural|neural|online/.test(n))s+=40;
+ if(/compact|default|basic/.test(n))s-=15;
+ if(role==="Omar"&&/daniel|alex|oliver|aaron|evan|nathan|thomas|tom|david|guy|arthur|fred|male/.test(n))s+=30;
+ if(role==="Adnan"&&/samantha|ava|zoe|serena|karen|female/.test(n))s+=20;
+ if(/en-us|en-gb/.test(v.lang.toLowerCase()))s+=3;
+ return s;
+}
+function chosenVoice(role){
+ if(!voices.length)loadVoices();
+ const ranked=[...voices].sort((a,b)=>scoreVoice(b,role)-scoreVoice(a,role));
+ if(role==="Omar")return ranked[0];
+ return ranked.find(v=>v.voiceURI!==chosenVoice("Omar")?.voiceURI)||ranked[0];
+}
 loadVoices();speechSynthesis.addEventListener?.("voiceschanged",loadVoices);
 function controls(active){pauseBtn.disabled=!active;stopBtn.disabled=!active;pauseBtn.textContent="إيقاف مؤقت";}
-function clearActive(){spots.forEach(b=>b.classList.remove("active","selected"));}
-function mark(i){spots.forEach((b,n)=>{b.classList.toggle("active",n===i);b.classList.toggle("selected",n===i)});status.textContent=lines[i][0]+" — الجملة "+(i+1);}
-function finish(t,msg){if(t!==token)return;mode="idle";current=-1;clearActive();controls(false);status.textContent=msg;}
+function clearActive(){spots.flat().forEach(b=>b.classList.remove("active","selected"));clearWordMarks();activeRow=-1;}
+function mark(i,row=0){if(activeRow!==row||!spots[i][row]?.classList.contains("active")){clearActive();spots[i][row]?.classList.add("active","selected");activeRow=row;}status.textContent=lines[i][0]+" — الجملة "+(i+1);}
+function lineAtProgress(i,progress){const weights=lines[i][3]||spots[i].map(()=>1/spots[i].length);let total=0;for(let r=0;r<weights.length;r++){total+=weights[r];if(progress<=total||r===weights.length-1)return r;}return 0;}
+function finish(t,msg){if(t!==token)return;token++;stopAudioTicker();mode="idle";current=-1;clearActive();controls(false);status.textContent=msg;}
 function say(i,t,onDone){
- current=i;const u=new SpeechSynthesisUtterance(lines[i][1]);const v=lines[i][0]==="Adnan" ? voices[0] : (voices.find(x=>x.voiceURI!==voices[0]?.voiceURI)||voices[0]);
- if(v)u.voice=v;u.lang=v?.lang||"en-US";u.rate=.88;u.pitch=i%2?1.08:1;
- u.onstart=()=>{if(t===token)mark(i)};
- u.onend=()=>{if(t===token)onDone?.()};
- u.onerror=()=>{if(t===token)finish(t,"تعذر تشغيل الصوت. تحقق من دعم المتصفح للنطق.");};
- speechSynthesis.speak(u);
+ current=i;mark(i);
+ const isOmar=lines[i][0]==="Omar";
+ const audio=isOmar?omarAudio:adnanAudio;
+ const range=(isOmar?omarRanges:adnanRanges)[i];
+ if(!range){finish(t,"تعذر تحديد مقطع الصوت.");return;}
+ const end=range[1],start=range[0];
+ stopAudioTicker();audio.pause();audio.currentTime=start;audio.playbackRate=Number(speed.value);
+ const tick=()=>{
+  if(t!==token){stopAudioTicker();return;}
+  if(audio.paused){audioFrame=0;return;}
+  const progress=Math.max(0,Math.min(1,(audio.currentTime-start)/(end-start)));
+  mark(i,lineAtProgress(i,progress));markWordProgress(i,progress);
+  if(audio.currentTime>=end){
+   stopAudioTicker();audio.pause();audio.currentTime=end;onDone?.();return;
+  }
+  audioFrame=requestAnimationFrame(tick);
+ };
+ const startTicker=()=>{
+  if(t!==token||audio.paused)return;
+  if(audioFrame)cancelAnimationFrame(audioFrame);
+  audioFrame=requestAnimationFrame(tick);
+ };
+ resumeTicker=startTicker;
+ audio.play().then(startTicker).catch(()=>{
+  finish(t,"تعذر تحميل التسجيل الصوتي. تحقق من الاتصال ثم أعد المحاولة.");
+ });
 }
-function stop(){token++;speechSynthesis.cancel();mode="idle";current=-1;clearActive();controls(false);status.textContent="تم إيقاف الاستماع.";}
+function stop(){token++;stopAudioTicker();speechSynthesis.cancel();omarAudio.pause();adnanAudio.pause();mode="idle";current=-1;clearActive();controls(false);status.textContent="تم إيقاف الاستماع.";}
 function speak(i){stop();const t=++token;mode="single";controls(true);say(i,t,()=>finish(t,"انتهى الاستماع إلى الجملة المحددة."));}
 function play(){stop();const t=++token;let i=0;mode="all";controls(true);
  const next=()=>{if(t!==token)return;if(i>=lines.length){finish(t,"انتهت المحادثة كاملة.");return;}say(i,t,()=>{i++;next()});};next();
 }
 $("#play").addEventListener("click",play);stopBtn.addEventListener("click",stop);
 pauseBtn.addEventListener("click",()=>{
- if(speechSynthesis.paused){speechSynthesis.resume();pauseBtn.textContent="إيقاف مؤقت";status.textContent="تمت متابعة الاستماع.";}
- else if(speechSynthesis.speaking){speechSynthesis.pause();pauseBtn.textContent="متابعة";status.textContent="الصوت متوقف مؤقتًا.";}
+ const paused=omarAudio.paused&&adnanAudio.paused&&!speechSynthesis.paused;
+ if(paused){
+  if(current>=0&&lines[current][0]==="Omar")omarAudio.play().then(()=>resumeTicker?.()).catch(()=>{});
+  else if(current>=0)adnanAudio.play().then(()=>resumeTicker?.()).catch(()=>{});
+  else speechSynthesis.resume();
+  pauseBtn.textContent="إيقاف مؤقت";status.textContent="تمت متابعة الاستماع.";
+ }else{
+  omarAudio.pause();adnanAudio.pause();speechSynthesis.pause();
+  pauseBtn.textContent="متابعة";status.textContent="الصوت متوقف مؤقتًا.";
+ }
 });
-</script></body></html>
+</script>
+<script src="conversation-interactions.js"></script>
+</body></html>
