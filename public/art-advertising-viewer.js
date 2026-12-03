@@ -535,7 +535,7 @@
           const wordIndex = tokens.findIndex(token =>
             token.itemIndex === itemIndex &&
             caret.offset >= token.start &&
-            caret.offset < token.end
+            caret.offset <= token.end
           );
           if (wordIndex >= 0) {
             selected = { sentenceIndex, wordIndex };
