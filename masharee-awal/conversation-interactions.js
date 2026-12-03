@@ -216,6 +216,7 @@
   }
 
   function resetSelection() {
+    stop();
     selectedSentence = -1;
     selectedWord = null;
     clearActive();
@@ -291,6 +292,7 @@
     const line = lines[selectedSentence];
     const word = line[1].slice(selectedWord.start, selectedWord.end);
     stop();
+    const playbackToken = token;
     controls(true);
     const utterance = new SpeechSynthesisUtterance(word);
     const voice = line[0] === 'Adnan'
@@ -300,15 +302,19 @@
     utterance.lang = voice?.lang || 'en-US';
     utterance.rate = .88;
     utterance.onstart = () => {
+      if (playbackToken !== token) return;
       clearActive();
       selectedWord.rect.style.display = '';
     };
     utterance.onend = () => {
+      if (playbackToken !== token) return;
       clearActive();
       selectedWord.rect.style.display = '';
       controls(false);
     };
-    utterance.onerror = () => controls(false);
+    utterance.onerror = () => {
+      if (playbackToken === token) controls(false);
+    };
     speechSynthesis.speak(utterance);
   });
 
