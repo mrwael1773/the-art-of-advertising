@@ -28,6 +28,10 @@ jobs:
           node-version: "22"
       - name: Download and verify original textbook PDF
         run: node scripts/download-source-pdf.mjs
+      - name: Install page image conversion tools
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils webp
+      - name: Export original textbook pages as complete images
+        run: node scripts/render-source-pages.mjs
       - name: Download and verify pinned PDF.js worker
         run: node scripts/download-pdf-worker.mjs
       - name: Upload static website
