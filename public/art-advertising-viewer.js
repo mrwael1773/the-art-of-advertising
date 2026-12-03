@@ -477,6 +477,40 @@
     const y = Number(event.clientY);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
+    // If the finger is still inside the previously selected word, keep that
+    // exact word. Safari can report the trailing caret boundary on a repeated
+    // tap, which otherwise gets interpreted as the following sentence.
+    let selected = null;
+    const previous = selectedWordState;
+    if (previous?.pageInfo === pageInfo) {
+      const previousToken = pageInfo.model.sentenceMatches
+        .get(previous.sentenceIndex)?.[previous.wordIndex];
+      const previousNode = previousToken &&
+        pageInfo.model.textDivs[previousToken.itemIndex]?.firstChild;
+      if (previousNode?.nodeType === Node.TEXT_NODE &&
+          previousToken.start >= 0 && previousToken.end <= previousNode.length &&
+          previousToken.end > previousToken.start) {
+        const previousRange = document.createRange();
+        try {
+          previousRange.setStart(previousNode, previousToken.start);
+          previousRange.setEnd(previousNode, previousToken.end);
+          const stillOnPreviousWord = Array.from(previousRange.getClientRects()).some(rect =>
+            rect.width > 0 && rect.height > 0 &&
+            x >= rect.left - 2 && x <= rect.right + 2 &&
+            y >= rect.top - 2 && y <= rect.bottom + 2
+          );
+          if (stillOnPreviousWord) {
+            selected = {
+              sentenceIndex: previous.sentenceIndex,
+              wordIndex: previous.wordIndex
+            };
+          }
+        } catch {
+          // Continue with normal hit-testing if the previous range is stale.
+        }
+      }
+    }
+
     // Ask the browser which exact text character is under the finger.
     // This avoids choosing an adjacent sentence from overlapping PDF.js
     // span rectangles, a known source of first-tap mis-targeting on iOS.
@@ -493,8 +527,7 @@
       caret = null;
     }
 
-    let selected = null;
-    if (caret?.node?.nodeType === Node.TEXT_NODE) {
+    if (!selected && caret?.node?.nodeType === Node.TEXT_NODE) {
       const span = caret.node.parentElement?.closest("[data-pdf-item-index]");
       const itemIndex = Number(span?.dataset.pdfItemIndex);
       if (Number.isInteger(itemIndex)) {
