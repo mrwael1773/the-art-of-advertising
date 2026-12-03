@@ -1,0 +1,15 @@
+
+.selection-panel{max-width:790px;margin:12px auto;padding:12px;background:#fff;border:1px solid #dbe4ee;border-radius:12px;box-shadow:0 5px 18px #0000000b;line-height:1.6}
+.selection-panel[hidden]{display:none}
+.selected-text{font-weight:700;color:#172033;margin-bottom:9px;direction:ltr;text-align:left}
+.selection-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.selection-actions .mini-button{min-width:92px;min-height:40px;padding:7px 14px;border:1px solid #c9d8ea;border-radius:10px;background:#edf4fc;color:#174a83;font:700 14px Tahoma,Arial,sans-serif;cursor:pointer}
+.selection-actions .mini-button:hover,.selection-actions .mini-button:focus-visible{background:#dcecff;outline:2px solid #8db8ff;outline-offset:2px}
+.selection-translation{margin:10px 0 0;padding:9px 11px;border-radius:8px;background:#f1f5f9;color:#334155;line-height:1.8}
+.selection-translation[hidden]{display:none}
+.word-hit{position:absolute;display:block;margin:0;padding:0;border:0;border-radius:2px;background:transparent;color:transparent;min-width:0;min-height:0;cursor:pointer;touch-action:manipulation}
+.word-hit:focus-visible{outline:2px solid #2563eb;outline-offset:1px}
+.page .hot{z-index:1}
+.page .word-hit{z-index:2}
+.page .word-layer{z-index:3}
+@media(max-width:520px){.selection-panel{padding:10px}.selection-actions .mini-button{min-width:0;min-height:38px;padding:7px 11px;font-size:13px}.selected-text{font-size:14px}}
