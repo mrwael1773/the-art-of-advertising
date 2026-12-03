@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>المحادثة التفاعلية - صفحة 59</title>
+<link rel="stylesheet" href="conversation-interactions.css">
 <style>
 *{box-sizing:border-box}body{margin:0;padding:14px;background:#f3f5f8;color:#172033;font-family:system-ui,Tahoma,sans-serif}
 main{max-width:850px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;gap:10px}h1{font-size:1.2rem}
@@ -22,6 +23,15 @@ main{max-width:850px;margin:auto}header{display:flex;justify-content:space-betwe
 <button class="secondary" id="stop" disabled>إيقاف</button>
 </div>
 <div class="page" id="page"><img src="conversation-page-59.jpg" alt="صفحة الكتاب الأصلية للمحادثة" onerror="document.querySelector('#status').textContent='تعذر تحميل صورة الصفحة. تحقق من الاتصال ثم أعد تحميل الموقع.'"></div>
+<section id="selection-panel" class="selection-panel" hidden aria-live="polite">
+<div id="selected-text" class="selected-text"></div>
+<div class="selection-actions">
+<button id="selection-listen" class="mini-button" type="button">سماع</button>
+<button id="selection-translate" class="mini-button" type="button">ترجمة</button>
+<button id="selection-back" class="mini-button secondary" type="button">رجوع للقراءة</button>
+</div>
+<p id="selection-translation" class="selection-translation" hidden></p>
+</section>
 <div class="status" id="status" aria-live="polite">اضغط زر الاستماع أو اضغط على موضع جملة في الصفحة لسماعها وحدها.</div>
 <p class="note">يُخصص صوت إنجليزي مستقل لكل شخصية عند توفر صوتين مختلفين في الجهاز. إذا كان الجهاز يوفر صوتًا واحدًا فقط فسيظهر تنبيه، ولن ندّعي أن الصوتين مختلفان فعليًا.</p>
 </main>
@@ -144,4 +154,6 @@ function speak(i){stop();const t=++token;mode="single";controls(true);say(i,t,()
 function play(){stop();const t=++token;let i=0;mode="all";controls(true);const next=()=>{if(t!==token)return;if(i>=lines.length){finish(t,"انتهت المحادثة كاملة.");return;}say(i,t,()=>{i++;next()});};next();}
 $("#play").addEventListener("click",play);stopBtn.addEventListener("click",stop);
 pauseBtn.addEventListener("click",()=>{if(speechSynthesis.paused){speechSynthesis.resume();pauseBtn.textContent="إيقاف مؤقت";status.textContent="تمت متابعة الاستماع.";}else if(speechSynthesis.speaking){speechSynthesis.pause();pauseBtn.textContent="متابعة";status.textContent="الصوت متوقف مؤقتًا.";}});
-</script></body></html>
+</script>
+<script src="conversation-interactions.js"></script>
+</body></html>
