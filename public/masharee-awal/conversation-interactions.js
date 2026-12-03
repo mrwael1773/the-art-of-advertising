@@ -97,7 +97,9 @@
 
   function buildPixelWordRects() {
     if (!image || !image.complete || !image.naturalWidth) return false;
-    const width = image.naturalWidth, height = image.naturalHeight;
+    // Keep pixel analysis in the original page coordinate system (790 × 1021).
+    // The enhanced image is 2×, so analyze a normalized canvas to preserve all measured positions.
+    const width = 790, height = 1021;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -247,7 +249,8 @@
       });
     });
 
-    const width = image.naturalWidth, height = image.naturalHeight;
+    // Word rectangles use the normalized 790 × 1021 image coordinate system.
+    const width = 790, height = 1021;
     const ordered = [...wordRects].sort((a, b) =>
       a.line - b.line || a.start - b.start
     );
