@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2d">
+  <meta name="description" content="Unit 4 - بوابة مراجعة المحادثة والاستماع والقراءة.">
+  <title>Unit 4 | مركز المراجعة</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1423;--panel:#142238;--line:#293b55;--muted:#aab8ca;--text:#f5f8fc;--accent:#8fc7ff}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:radial-gradient(ellipse at 50% -15%,#29456a 0,transparent 52%),var(--bg);color:var(--text);display:grid;place-items:center;padding:28px 16px}
+    main{width:min(760px,100%)}
+    .top{text-align:center;margin-bottom:30px}
+    .unit{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border:1px solid #49617f;border-radius:999px;color:#d7e8ff;background:#172b45;font-size:13px;letter-spacing:.08em}
+    h1{font-size:clamp(34px,8vw,54px);margin:17px 0 8px;letter-spacing:-.04em}
+    .intro{color:var(--muted);margin:0;font-size:16px;line-height:1.8}
+    .choices{display:grid;gap:14px}
+    .choice{display:flex;align-items:center;gap:16px;min-height:112px;padding:20px;text-decoration:none;color:inherit;background:linear-gradient(135deg,#192b43,#111e31);border:1px solid var(--line);border-radius:20px;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+    .choice:hover,.choice:focus-visible{transform:translateY(-2px);border-color:#83baff;background:linear-gradient(135deg,#203a5b,#15263d);outline:none}
+    .symbol{width:58px;height:58px;flex:0 0 58px;display:grid;place-items:center;border-radius:17px;background:#294565;font-size:27px}
+    .copy{min-width:0;flex:1}
+    .copy strong{display:block;font-size:21px;margin-bottom:5px}
+    .copy small{display:block;color:var(--muted);font-size:13px;line-height:1.6}
+    .arrow{font-size:24px;color:var(--accent);padding-inline:4px}
+    footer{text-align:center;color:#8293aa;font-size:12px;margin-top:25px}
+    @media(max-width:440px){.choice{padding:16px;gap:12px;min-height:100px}.symbol{width:50px;height:50px;flex-basis:50px}.copy strong{font-size:19px}.copy small{font-size:12px}}
+    @media(prefers-reduced-motion:reduce){.choice{transition:none}.choice:hover{transform:none}}
+  </style>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <span class="unit">ENGLISH · UNIT 4</span>
+      <h1>Unit 4</h1>
+      <p class="intro">مركز المراجعة — اختر القسم الذي تريد مراجعته</p>
+    </header>
+    <nav class="choices" aria-label="أقسام مراجعة الوحدة الرابعة">
+      <a class="choice" href="../masharee-awal/">
+        <span class="symbol" aria-hidden="true">💬</span>
+        <span class="copy"><strong>المحادثه</strong><small>راجع المحادثة واستمع إلى الحوار وتابع الكلمات والجمل</small></span>
+        <span class="arrow" aria-hidden="true">←</span>
+      </a>
+      <a class="choice" href="../">
+        <span class="symbol" aria-hidden="true">🎧</span>
+        <span class="copy"><strong>الاستماع</strong><small>The Art of Advertising — استمع إلى درس الوحدة وراجع محتواه</small></span>
+        <span class="arrow" aria-hidden="true">←</span>
+      </a>
+      <a class="choice" href="https://mrwael1773.github.io/world-of-plastic/" target="_blank" rel="noopener noreferrer">
+        <span class="symbol" aria-hidden="true">📖</span>
+        <span class="copy"><strong>القراءة</strong><small>عالم البلاستك — اقرأ النص وتدرّب على الكلمات والترجمة</small></span>
+        <span class="arrow" aria-hidden="true">←</span>
+      </a>
+    </nav>
+    <footer>Unit 4 · بوابة مراجعة الطالب</footer>
+  </main>
+</body>
+</html>
