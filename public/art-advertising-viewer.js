@@ -173,8 +173,12 @@
         const sentenceIndex = Number(target.dataset.sentenceIndex);
         const wordIndex = Number(target.dataset.wordIndex);
         if (!Number.isInteger(sentenceIndex) || !Number.isInteger(wordIndex)) return;
+        if (selectedWordState?.sentenceIndex !== sentenceIndex) {
+          showSelectedSentence(pageInfo, sentenceIndex);
+          return;
+        }
         showSelectedWord(pageInfo, sentenceIndex, wordIndex);
-        startAt(sentenceIndex, wordIndex);
+        highlightSpokenWord(sentenceIndex, wordIndex);
       });
       svg.addEventListener("keydown", event => {
         if (event.key !== "Enter" && event.key !== " ") return;
@@ -184,8 +188,12 @@
         const sentenceIndex = Number(target.dataset.sentenceIndex);
         const wordIndex = Number(target.dataset.wordIndex);
         if (!Number.isInteger(sentenceIndex) || !Number.isInteger(wordIndex)) return;
+        if (selectedWordState?.sentenceIndex !== sentenceIndex) {
+          showSelectedSentence(pageInfo, sentenceIndex);
+          return;
+        }
         showSelectedWord(pageInfo, sentenceIndex, wordIndex);
-        startAt(sentenceIndex, wordIndex);
+        highlightSpokenWord(sentenceIndex, wordIndex);
       });
       pageInfo.root.appendChild(svg);
       pageInfo.hitLayer = svg;
@@ -488,23 +496,108 @@
     }
   }
 
-  function showSelectedWord(pageInfo, sentenceIndex, wordIndex) {
-    const tokens = pageInfo.model?.sentenceMatches.get(sentenceIndex);
-    const token = tokens?.[wordIndex];
-    const word = token ? readTokenText(pageInfo, token) : "";
-    if (!word || !selectedWordPanel || !selectedWordText) return;
-    selectedWordState = { pageInfo, sentenceIndex, wordIndex, word };
-    selectedWordText.textContent = word;
+  function positionSelectionPanel(pageInfo, sentenceIndex) {
+    if (!selectedWordPanel) return;
+    const tokens = pageInfo.model?.sentenceMatches.get(sentenceIndex) || [];
+    const rects = [];
+    for (const token of tokens) {
+      const node = pageInfo.model.textDivs[token.itemIndex]?.firstChild;
+      if (!node || node.nodeType !== Node.TEXT_NODE) continue;
+      const range = document.createRange();
+      try {
+        range.setStart(node, token.start);
+        range.setEnd(node, token.end);
+        rects.push(...Array.from(range.getClientRects()).filter(rect => rect.width && rect.height));
+      } catch {}
+    }
+    if (!rects.length) return;
+    const pageRect = pageInfo.root.getBoundingClientRect();
+    const scaleY = pageRect.height / Math.max(1, pageInfo.root.offsetHeight);
+    const bottom = Math.max(...rects.map(rect => rect.bottom));
+    selectedWordPanel.style.position = "absolute";
+    selectedWordPanel.style.left = "8px";
+    selectedWordPanel.style.right = "8px";
+    selectedWordPanel.style.top = ((bottom - pageRect.top) / scaleY + 8) + "px";
+    selectedWordPanel.style.zIndex = "8";
+    if (selectedWordPanel.parentElement !== pageInfo.root) pageInfo.root.appendChild(selectedWordPanel);
+  }
+
+  function showSelectedSentence(pageInfo, sentenceIndex) {
+    const sentence = sentences[sentenceIndex];
+    if (!sentence || !selectedWordPanel || !selectedWordText) return;
+    selectedWordState = { pageInfo, sentenceIndex, wordIndex: -1, word: "", sentence: sentence.text };
+    selectedWordText.textContent = "الجملة المحددة";
+    listenSelectedWord.textContent = "🔊 استمع للجملة كاملة";
+    translateSelectedWord.textContent = "ترجمة الجملة كاملة";
     if (selectedWordTranslation) {
       selectedWordTranslation.hidden = true;
       selectedWordTranslation.textContent = "";
     }
     selectedWordPanel.hidden = false;
+    positionSelectionPanel(pageInfo, sentenceIndex);
+    highlightSelectedSentence(pageInfo, sentenceIndex);
+  }
+
+  function showSelectedWord(pageInfo, sentenceIndex, wordIndex) {
+    const tokens = pageInfo.model?.sentenceMatches.get(sentenceIndex);
+    const token = tokens?.[wordIndex];
+    const word = token ? readTokenText(pageInfo, token) : "";
+    if (!word || !selectedWordPanel || !selectedWordText) return;
+    selectedWordState = { pageInfo, sentenceIndex, wordIndex, word, sentence: sentences[sentenceIndex]?.text || "" };
+    selectedWordText.textContent = word;
+    listenSelectedWord.textContent = "🔊 استمع للكلمة";
+    translateSelectedWord.textContent = "ترجمة الكلمة";
+    if (selectedWordTranslation) {
+      selectedWordTranslation.hidden = true;
+      selectedWordTranslation.textContent = "";
+    }
+    selectedWordPanel.hidden = false;
+    positionSelectionPanel(pageInfo, sentenceIndex);
+  }
+
+  function highlightSelectedSentence(pageInfo, sentenceIndex) {
+    const tokens = pageInfo.model?.sentenceMatches.get(sentenceIndex) || [];
+    const rects = [];
+    for (const token of tokens) {
+      const node = pageInfo.model.textDivs[token.itemIndex]?.firstChild;
+      if (!node || node.nodeType !== Node.TEXT_NODE) continue;
+      const range = document.createRange();
+      try {
+        range.setStart(node, token.start);
+        range.setEnd(node, token.end);
+        rects.push(...Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0));
+      } catch {}
+    }
+    if (!rects.length) return;
+    const pageRect = pageInfo.root.getBoundingClientRect();
+    const scaleX = pageRect.width / Math.max(1, pageInfo.root.offsetWidth);
+    const scaleY = pageRect.height / Math.max(1, pageInfo.root.offsetHeight);
+    const lines = [];
+    rects.sort((a,b)=>a.top-b.top||a.left-b.left);
+    for (const rect of rects) {
+      let line = lines.find(item=>Math.abs(item.top-rect.top)<=Math.max(3,rect.height*.3));
+      if (!line) lines.push({top:rect.top,bottom:rect.bottom,left:rect.left,right:rect.right});
+      else { line.top=Math.min(line.top,rect.top); line.bottom=Math.max(line.bottom,rect.bottom); line.left=Math.min(line.left,rect.left); line.right=Math.max(line.right,rect.right); }
+    }
+    pageInfo.highlightLayer.replaceChildren();
+    for (const line of lines) {
+      const mark=document.createElement("span");
+      mark.className="sentence-highlight";
+      mark.style.left=((line.left-pageRect.left)/scaleX)+"px";
+      mark.style.top=((line.top-pageRect.top)/scaleY)+"px";
+      mark.style.width=((line.right-line.left)/scaleX)+"px";
+      mark.style.height=((line.bottom-line.top)/scaleY)+"px";
+      pageInfo.highlightLayer.appendChild(mark);
+    }
   }
 
   function speakSelectedWord() {
     if (!supported || !selectedWordState) return;
     const { sentenceIndex, wordIndex, word } = selectedWordState;
+    if (wordIndex < 0) {
+      startAt(sentenceIndex, 0);
+      return;
+    }
     queueToken++;
     const token = queueToken;
     activeUtterance = null;
@@ -541,16 +634,17 @@
 
   function translateSelectedWordValue() {
     if (!selectedWordState || !selectedWordTranslation) return;
-    const dictionary = config.wordMeanings || {};
-    const word = selectedWordState.word;
-    const key = normalizeToken(word).replace(/'s$/, "");
-    let meaning = dictionary[key];
-    if (!meaning && key.includes("-")) {
-      meaning = key.split("-").map(part => dictionary[part]).filter(Boolean).join(" – ");
+    if (selectedWordState.wordIndex < 0) {
+      const translations = config.sentenceTranslations || {};
+      selectedWordTranslation.textContent = translations[sentences[selectedWordState.sentenceIndex]?.id] || "لا تتوفر ترجمة هذه الجملة حاليًا.";
+    } else {
+      const dictionary = config.wordMeanings || {};
+      const word = selectedWordState.word;
+      const key = normalizeToken(word).replace(/'s$/, "");
+      let meaning = dictionary[key];
+      if (!meaning && key.includes("-")) meaning = key.split("-").map(part => dictionary[part]).filter(Boolean).join(" – ");
+      selectedWordTranslation.textContent = meaning ? word + " = " + meaning : "لا تتوفر ترجمة لهذه الكلمة في قاموس الدرس حاليًا.";
     }
-    selectedWordTranslation.textContent = meaning
-      ? word + " = " + meaning
-      : "لا تتوفر ترجمة لهذه الكلمة في قاموس الدرس حاليًا.";
     selectedWordTranslation.hidden = false;
   }
 
