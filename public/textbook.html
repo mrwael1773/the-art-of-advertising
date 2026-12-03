@@ -39,6 +39,11 @@
 <button id="stop-reading" type="button" disabled>إيقاف</button>
 </div>
 <p id="speech-status" class="reader-status" role="status" aria-live="polite">جارٍ تحميل صفحات الكتاب الأصلية…</p>
+<div id="selected-word-panel" class="selected-word-panel" hidden aria-live="polite">
+  <div class="selected-word-heading"><strong id="selected-word-text"></strong><span>الكلمة المحددة</span></div>
+  <div class="selected-word-actions"><button id="listen-selected-word" type="button">🔊 استمع للكلمة</button><button id="translate-selected-word" type="button">ترجمة الكلمة</button></div>
+  <p id="selected-word-translation" class="selected-word-translation" hidden></p>
+</div>
 </section>
 
 <section id="pdf-pages" class="pdf-pages" aria-label="صفحات الكتاب الأصلية">
