@@ -257,20 +257,40 @@
     });
 
     const width = image.naturalWidth, height = image.naturalHeight;
-    for (const item of wordRects) {
+    const ordered = [...wordRects].sort((a, b) =>
+      a.line - b.line || a.start - b.start
+    );
+    for (let index = 0; index < ordered.length; index++) {
+      const item = ordered[index];
       const x = Number(item.rect.getAttribute('x'));
       const y = Number(item.rect.getAttribute('y'));
       const w = Number(item.rect.getAttribute('width'));
       const h = Number(item.rect.getAttribute('height'));
+      const previous = ordered[index - 1];
+      const next = ordered[index + 1];
+      const previousRight = previous && previous.line === item.line
+        ? Number(previous.rect.getAttribute('x')) + Number(previous.rect.getAttribute('width'))
+        : 0;
+      const nextLeft = next && next.line === item.line
+        ? Number(next.rect.getAttribute('x'))
+        : width;
+      // Divide the whitespace between neighboring words at its midpoint.
+      // This keeps enlarged touch targets from covering adjacent words.
+      const hitLeft = previous && previous.line === item.line
+        ? (previousRight + x) / 2
+        : Math.max(0, x - 2);
+      const hitRight = next && next.line === item.line
+        ? (x + w + nextLeft) / 2
+        : Math.min(width, x + w + 2);
       const hit = document.createElement('button');
       hit.type = 'button';
       hit.className = 'word-hit';
       hit.setAttribute('aria-label', 'تحديد كلمة ' + lines[item.line][1].slice(item.start, item.end));
-      const hitX = Math.max(0, x - 2), hitY = Math.max(0, y - 2);
-      const hitW = Math.min(width - hitX, Math.max(12, w + 4));
+      const hitY = Math.max(0, y - 2);
+      const hitW = Math.max(1, hitRight - hitLeft);
       const hitH = Math.min(height - hitY, Math.max(16, h + 4));
       Object.assign(hit.style, {
-        left: (hitX / width * 100) + '%',
+        left: (hitLeft / width * 100) + '%',
         top: (hitY / height * 100) + '%',
         width: (hitW / width * 100) + '%',
         height: (hitH / height * 100) + '%',
