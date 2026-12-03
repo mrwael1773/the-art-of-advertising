@@ -236,26 +236,15 @@
     wordButtons = [];
 
     spots.forEach((spot, index) => {
-      const bounds = boundsForSentence(index);
-      if (bounds) {
-        const width = image.naturalWidth, height = image.naturalHeight;
-        const left = Math.max(0, bounds.left - 2);
-        const top = Math.max(0, bounds.top - 2);
-        const right = Math.min(width, bounds.right + 2);
-        const bottom = Math.min(height, bounds.bottom + 2);
-        Object.assign(spot.style, {
-          left: (left / width * 100) + '%',
-          top: (top / height * 100) + '%',
-          width: ((right - left) / width * 100) + '%',
-          height: ((bottom - top) / height * 100) + '%',
-          zIndex: '1'
-        });
-      }
-      spot.addEventListener('click', event => {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        showSentence(index);
-      }, true);
+      // Each sentence may occupy several separate line buttons; attach the
+      // sentence-selection handler to every real button, not the array.
+      spot.forEach(button => {
+        button.addEventListener('click', event => {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          showSentence(index);
+        }, true);
+      });
     });
 
     const width = image.naturalWidth, height = image.naturalHeight;
@@ -301,8 +290,7 @@
       hit.addEventListener('click', event => {
         event.preventDefault();
         event.stopPropagation();
-        if (selectedSentence !== item.line) showSentence(item.line);
-        else showWord(item);
+        showWord(item);
       });
       page.append(hit);
       wordButtons.push(hit);
