@@ -311,6 +311,11 @@
 
   translateButton.addEventListener('click', () => {
     if (selectedSentence < 0) return;
+    if (!translation.hidden) {
+      translation.hidden = true;
+      translateButton.textContent = 'ترجمة';
+      return;
+    }
     if (selectedWord) {
       const word = lines[selectedSentence][1].slice(selectedWord.start, selectedWord.end);
       translation.textContent = wordTranslations[word.toLowerCase()] || 'لا تتوفر ترجمة لهذه الكلمة في القاموس المدمج.';
@@ -319,12 +324,6 @@
     }
     translation.hidden = false;
     translateButton.textContent = 'إخفاء الترجمة';
-  });
-
-  translateButton.addEventListener('click', () => {
-    if (!translation.hidden && translateButton.textContent === 'إخفاء الترجمة') {
-      translateButton.textContent = 'ترجمة';
-    }
   });
 
   backButton.addEventListener('click', resetSelection);
