@@ -291,6 +291,7 @@
     const line = lines[selectedSentence];
     const word = line[1].slice(selectedWord.start, selectedWord.end);
     stop();
+    controls(true);
     const utterance = new SpeechSynthesisUtterance(word);
     const voice = line[0] === 'Adnan'
       ? voices[0]
@@ -305,7 +306,9 @@
     utterance.onend = () => {
       clearActive();
       selectedWord.rect.style.display = '';
+      controls(false);
     };
+    utterance.onerror = () => controls(false);
     speechSynthesis.speak(utterance);
   });
 
