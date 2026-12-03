@@ -190,6 +190,7 @@
   }
 
   function showSentence(lineIndex) {
+    stop();
     selectedSentence = lineIndex;
     selectedWord = null;
     clearActive();
@@ -200,6 +201,7 @@
   }
 
   function showWord(item) {
+    stop();
     selectedSentence = item.line;
     selectedWord = item;
     clearActive();
