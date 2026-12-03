@@ -47,6 +47,11 @@ window.ART_AD_CONFIG = {
       "page": 1
     },
     {
+      "id": "feature-weight-1",
+      "text": "Lighter than any other bag.",
+      "page": 1
+    },
+    {
       "id": "henk-5",
       "text": "It has been designed to feel like you’re pulling no more than 25 grams, even if you’ve packed bricks in the suitcase.",
       "page": 1
@@ -623,6 +628,7 @@ window.ART_AD_CONFIG = {
       "henk-2": "طوّر مجموعة من المهندسين والمصممين الهولنديين حقيبة هينك «الودودة» على مدى عشر سنوات.",
       "henk-3": "تُصنع كل حقيبة على حدة، وتُجهّز وفق المواصفات التي يطلبها العميل نفسه.",
       "henk-4": "يمكنك تفضيل أحد التشكيلات الموصى بها، والتي اختيرت بعناية.",
+      "feature-weight-1": "أخف من أي حقيبة أخرى.",
       "henk-5": "صُممت لتشعر وكأنك لا تسحب أكثر من 25 غرامًا، حتى لو وضعت قطعًا من الطوب داخل الحقيبة.",
       "henk-6": "تتوفر الحقيبة بخشب الأبنوس أو الجلد الإيطالي.",
       "henk-7": "يُستخدم جهاز التحكم لإخفاء العجلات وتفعيل نظام القفل.",
