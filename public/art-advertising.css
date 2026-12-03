@@ -181,3 +181,8 @@
  .pdf-page .selected-word-actions{display:flex;flex-wrap:wrap}
  .pdf-page .selected-word-actions button{flex:1 1 auto;width:auto;font-size:10px;padding:6px 5px}
 }
+
+/* Sentence action buttons use the same compact controls as the word tools in World of Plastic. */
+.pdf-page .selected-word-panel .selected-word-actions .mini-button{min-width:110px;min-height:42px;padding:8px 18px;border:1px solid #c9d8ea;border-radius:10px;background:#edf4fc;color:#174a83;font:700 14px Tahoma,Arial,sans-serif;cursor:pointer}
+.pdf-page .selected-word-panel .selected-word-actions .mini-button:hover,.pdf-page .selected-word-panel .selected-word-actions .mini-button:focus-visible{background:#dcecff;outline:2px solid #8db8ff;outline-offset:2px}
+@media(max-width:520px){.pdf-page .selected-word-panel .selected-word-actions .mini-button{min-width:0;min-height:42px;padding:8px 12px;font-size:13px}}
