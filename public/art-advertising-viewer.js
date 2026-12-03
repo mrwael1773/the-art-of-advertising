@@ -6,12 +6,19 @@
     number,
     root: document.getElementById("pdf-page-" + number),
     canvas: document.querySelector("#pdf-page-" + number + " canvas"),
+    image: document.querySelector("#pdf-page-" + number + " .page-image"),
     layer: document.querySelector("#pdf-page-" + number + " .textLayer"),
     highlightLayer: document.querySelector("#pdf-page-" + number + " .sentence-highlight-layer"),
     answerHighlightLayer: document.querySelector("#pdf-page-" + number + " .answer-highlight-layer"),
     activeWordMark: null,
     model: null
   }));
+  pageNodes.forEach(info => {
+    info.image?.addEventListener("error", () => {
+      info.image.hidden = true;
+      if (info.canvas) info.canvas.style.opacity = "1";
+    });
+  });
   const status = document.getElementById("speech-status");
   const speed = document.getElementById("speech-speed");
   const speedValue = document.getElementById("speed-value");
