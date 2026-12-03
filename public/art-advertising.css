@@ -166,3 +166,18 @@
 .pdf-page .word-hit-layer{overflow:hidden}
 .pdf-page .sentence-highlight{position:absolute;display:block;pointer-events:none;background:rgba(35,35,35,.24);border-radius:2px;mix-blend-mode:multiply}
 .pdf-page .selected-word-panel{box-sizing:border-box;max-width:420px;margin:0 auto;padding:11px 12px;border:1px solid #cbd8e8;border-radius:12px;background:#f7faff;color:#17263c;box-shadow:0 8px 22px #0002}
+
+/* Compact sentence-anchored reading tools and a clear return-to-reading action. */
+.pdf-page .selected-word-panel{padding:8px 10px;gap:7px;border-radius:10px}
+.pdf-page .selected-word-heading{gap:7px}
+.pdf-page .selected-word-heading strong{font-size:15px}
+.pdf-page .selected-word-heading span{font-size:10px}
+.pdf-page .selected-word-actions{display:flex;flex-wrap:wrap;gap:5px}
+.pdf-page .selected-word-actions button{min-height:32px;padding:5px 8px;border-radius:7px;font-size:11px;line-height:1.35}
+.pdf-page .selected-word-actions .back-to-reading{background:#edf2f8;color:#33465f;border-color:#cbd6e5}
+.pdf-page .selected-word-translation{padding:7px 8px;font-size:12px;line-height:1.65}
+@media(max-width:520px){
+ .pdf-page .selected-word-panel{padding:7px 8px}
+ .pdf-page .selected-word-actions{display:flex;flex-wrap:wrap}
+ .pdf-page .selected-word-actions button{flex:1 1 auto;width:auto;font-size:10px;padding:6px 5px}
+}
