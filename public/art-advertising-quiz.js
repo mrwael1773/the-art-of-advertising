@@ -115,6 +115,50 @@
     });
   });
 
+  const finishButton = document.getElementById("finish-quiz");
+  if (finishButton) finishButton.addEventListener("click", () => {
+    const cards = Array.from(root.querySelectorAll(".question-card"));
+    const answers = cards.map(card => card.querySelector('input[type="radio"]:checked'));
+    const answered = answers.filter(Boolean).length;
+    if (cards.length !== 20 || answered !== 20) {
+      status.textContent = "أكمل جميع الأسئلة أولًا. أجبت عن " + answered + " من 20 سؤالًا.";
+      status.classList.remove("is-complete");
+      const firstUnanswered = cards.find((card, index) => !answers[index]);
+      firstUnanswered?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
+    let score = 0;
+    const wrongAnswers = [];
+    cards.forEach((card, index) => {
+      const selected = answers[index];
+      const selectedLabel = selected.closest("label")?.textContent.trim() || selected.value;
+      const correctValue = card.dataset.correct;
+      const correctOption = exercises[index]?.options?.find(option => String(option.value) === String(correctValue));
+      const correctLabel = correctOption?.label || correctValue;
+      if (String(selected.value) === String(correctValue)) {
+        score += 1;
+      } else {
+        wrongAnswers.push({
+          question: exercises[index]?.prompt || card.querySelector("h3")?.textContent || "السؤال " + (index + 1),
+          selected: selectedLabel,
+          correct: String(correctLabel)
+        });
+      }
+    });
+
+    try {
+      sessionStorage.setItem("art-of-advertising:attempt-result:v1", JSON.stringify({
+        score,
+        total: 20,
+        wrongAnswers
+      }));
+      window.location.assign("./results.html");
+    } catch {
+      status.textContent = "تعذر فتح صفحة النتيجة. تحقق من السماح بتخزين بيانات الجلسة في المتصفح ثم حاول مجددًا.";
+    }
+  });
+
   const invalid = exercises.filter((q, index) => {
     const expectedType = index < 15 ? "single_select" : "true_false";
     const expectedOptions = index < 15 ? 4 : 2;
