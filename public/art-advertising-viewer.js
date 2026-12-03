@@ -473,38 +473,20 @@
   function handlePageTap(pageInfo, event) {
     if (!supported || !pageInfo.model) return;
 
-    // Resolve the touched PDF.js source item from the physical viewport
-    // coordinates. Mobile Safari may retarget a touch-generated click to a
-    // wrapper/canvas rather than the underlying text span, so event.target is
-    // not a reliable source of text identity.
-    let targetSpan = null;
-    let targetSpanScore = Infinity;
-    for (const span of pageInfo.layer.querySelectorAll("span[data-pdf-item-index]")) {
-      for (const rect of span.getClientRects()) {
-        if (event.clientX < rect.left || event.clientX > rect.right ||
-            event.clientY < rect.top || event.clientY > rect.bottom) continue;
-        const score = Math.hypot(
-          event.clientX - (rect.left + rect.right) / 2,
-          event.clientY - (rect.top + rect.bottom) / 2
-        );
-        if (score < targetSpanScore) {
-          targetSpanScore = score;
-          targetSpan = span;
-        }
-      }
-    }
-    if (!targetSpan) return;
-    const itemIndex = Number(targetSpan.dataset.pdfItemIndex);
-    if (!Number.isInteger(itemIndex)) return;
+    // Resolve the tap against each mapped word's own Range rectangle.
+    // Do not preselect a PDF.js text span: on mobile Safari adjacent spans can
+    // overlap or receive a retargeted pointer, causing the next sentence word
+    // to win even when the user tapped the intended word.
+    const x = Number(event.clientX);
+    const y = Number(event.clientY);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
     let selected = null;
-    let selectedScore = Infinity;
+    let selectedArea = Infinity;
     for (const [sentenceIndex, tokens] of pageInfo.model.sentenceMatches) {
       for (let wordIndex = 0; wordIndex < tokens.length; wordIndex++) {
         const token = tokens[wordIndex];
-        if (token.itemIndex !== itemIndex) continue;
-        const span = pageInfo.model.textDivs[token.itemIndex];
-        const textNode = span?.firstChild;
+        const textNode = pageInfo.model.textDivs[token.itemIndex]?.firstChild;
         if (!textNode || textNode.nodeType !== Node.TEXT_NODE ||
             token.start < 0 || token.end > textNode.length || token.end <= token.start) continue;
 
@@ -515,30 +497,24 @@
         } catch {
           continue;
         }
-        const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
-        for (const rect of rects) {
-          const dx = event.clientX < rect.left ? rect.left - event.clientX :
-            event.clientX > rect.right ? event.clientX - rect.right : 0;
-          const dy = event.clientY < rect.top ? rect.top - event.clientY :
-            event.clientY > rect.bottom ? event.clientY - rect.bottom : 0;
-          const distance = Math.hypot(dx, dy);
-          const score = distance === 0
-            ? Math.hypot(event.clientX - (rect.left + rect.right) / 2,
-                event.clientY - (rect.top + rect.bottom) / 2) / 1000
-            : distance;
-          if (score < selectedScore) {
-            selectedScore = score;
+
+        for (const rect of Array.from(range.getClientRects())) {
+          if (rect.width <= 0 || rect.height <= 0) continue;
+          // A tap must land inside the actual word rectangle. Never fall back
+          // to a nearby word, which is how a tap could jump to adjacent text.
+          if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
+          const area = rect.width * rect.height;
+          if (area < selectedArea) {
+            selectedArea = area;
             selected = { sentenceIndex, wordIndex };
           }
         }
       }
     }
 
-    // No fallback to another span: a tap outside a mapped word is ignored.
-    if (selected && selectedScore <= 18) {
-      showSelectedWord(pageInfo, selected.sentenceIndex, selected.wordIndex);
-      startAt(selected.sentenceIndex, selected.wordIndex);
-    }
+    if (!selected) return;
+    showSelectedWord(pageInfo, selected.sentenceIndex, selected.wordIndex);
+    startAt(selected.sentenceIndex, selected.wordIndex);
   }
 
   async function initialize() {
