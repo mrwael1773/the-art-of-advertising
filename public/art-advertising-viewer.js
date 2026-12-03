@@ -167,6 +167,7 @@
     const textNode = span?.firstChild;
     if (!textNode || textNode.nodeType !== Node.TEXT_NODE ||
         token.start < 0 || token.end > textNode.length || token.end <= token.start) return false;
+
     const range = document.createRange();
     try {
       range.setStart(textNode, token.start);
@@ -174,113 +175,45 @@
       const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
       if (!rects.length) return false;
 
-      // Measure the selected source characters in viewport CSS pixels, then
-      // translate them into the page's own coordinate space. This avoids
-      // modifying PDF.js text spans or inheriting their inline transforms.
+      // Use the selected word's own DOM Range geometry. Scanning the hidden
+      // PDF canvas for dark pixels can mistake ink from the next printed line
+      // for the selected word when PDF.js gives the span a tall line box.
+      // The Range already identifies the exact characters and their line;
+      // tighten only its vertical box while preserving its measured width.
       const pageRect = pageInfo.root.getBoundingClientRect();
-      const canvasRect = pageInfo.canvas.getBoundingClientRect();
-      // Convert viewport coordinates back into the PDF page's local CSS-pixel
-      // space. getBoundingClientRect() includes pinch zoom/CSS transforms,
-      // while absolutely positioned overlay children use untransformed local
-      // coordinates. Omitting this inverse scale makes highlights drift,
-      // especially after zooming the page on mobile Safari.
       const pageScaleX = pageRect.width / Math.max(1, pageInfo.root.offsetWidth);
       const pageScaleY = pageRect.height / Math.max(1, pageInfo.root.offsetHeight);
-      const scaleX = pageInfo.canvas.width / canvasRect.width;
-      const scaleY = pageInfo.canvas.height / canvasRect.height;
+      if (!Number.isFinite(pageScaleX) || !Number.isFinite(pageScaleY) ||
+          pageScaleX <= 0 || pageScaleY <= 0) return false;
+
       const group = document.createElement("span");
       group.className = "active-spoken-word";
       group.dataset.word = range.toString();
       group.dataset.itemIndex = String(token.itemIndex);
       group.dataset.start = String(token.start);
       group.dataset.end = String(token.end);
+
       rects.forEach(rect => {
-        // DOM Range rectangles follow the PDF.js text line box, which can be
-        // much taller than the printed glyphs. Tighten the box against the
-        // actual pixels rendered from the original Google Drive PDF.
-        const x0 = Math.max(0, Math.floor((rect.left - canvasRect.left) * scaleX));
-        const y0 = Math.max(0, Math.floor((rect.top - canvasRect.top) * scaleY));
-        const x1 = Math.min(pageInfo.canvas.width, Math.ceil((rect.right - canvasRect.left) * scaleX));
-        const y1 = Math.min(pageInfo.canvas.height, Math.ceil((rect.bottom - canvasRect.top) * scaleY));
-        if (x1 <= x0 || y1 <= y0) return;
-        const pixels = pageInfo.canvas.getContext("2d", { willReadFrequently: true })
-          .getImageData(x0, y0, x1 - x0, y1 - y0);
-        // A DOM Range can be taller than the printed glyphs. Its box may
-        // overlap the next PDF line, so a single min/max scan can accidentally
-        // merge ink from two separate lines and move the highlight downward.
-        // Build horizontal ink bands, then keep only the band nearest this
-        // word's own Range center. This isolates the glyph row for the word.
-        const rowInk = [];
-        for (let y = 0; y < pixels.height; y++) {
-          let min = pixels.width, max = -1, count = 0;
-          for (let x = 0; x < pixels.width; x++) {
-            const offset = (y * pixels.width + x) * 4;
-            const luminance = (pixels.data[offset] * 0.299) +
-              (pixels.data[offset + 1] * 0.587) + (pixels.data[offset + 2] * 0.114);
-            if (pixels.data[offset + 3] > 0 && luminance < 225) {
-              min = Math.min(min, x);
-              max = Math.max(max, x);
-              count++;
-            }
-          }
-          rowInk.push({ min, max, count });
-        }
-        const bands = [];
-        rowInk.forEach((row, y) => {
-          if (!row.count) return;
-          let band = bands[bands.length - 1];
-          if (!band || y - band.bottom > 2) {
-            band = { top: y, bottom: y, minX: row.min, maxX: row.max, ink: 0 };
-            bands.push(band);
-          }
-          band.bottom = y;
-          band.minX = Math.min(band.minX, row.min);
-          band.maxX = Math.max(band.maxX, row.max);
-          band.ink += row.count;
-        });
-        if (!bands.length) return;
-        // Anchor the ink-band choice to the PDF text item's actual baseline.
-        // A Range rectangle can include the line below on some PDF.js spans;
-        // its geometric center is therefore not a reliable glyph-row reference.
-        const sourceItem = pageInfo.model.items[token.itemIndex];
-        const baselinePoint = sourceItem?.transform
-          ? pageInfo.model.viewport.convertToViewportPoint(
-              sourceItem.transform[4], sourceItem.transform[5]
-            )
-          : null;
-        const outputScaleY = pageInfo.canvas.height /
-          Math.max(1, pageInfo.model.viewport.height);
-        const itemHeight = Number(sourceItem?.height) || 0;
-        const expectedGlyphCenterY = baselinePoint
-          ? baselinePoint[1] * outputScaleY -
-            itemHeight * pageInfo.model.viewport.scale * outputScaleY * 0.48
-          : pixels.height / 2 + y0;
-        const glyphBand = bands.reduce((best, band) => {
-          const bandCenterY = y0 + (band.top + band.bottom + 1) / 2;
-          const bestCenterY = y0 + (best.top + best.bottom + 1) / 2;
-          const distance = Math.abs(bandCenterY - expectedGlyphCenterY);
-          const bestDistance = Math.abs(bestCenterY - expectedGlyphCenterY);
-          return distance < bestDistance ||
-            (distance === bestDistance && band.ink > best.ink) ? band : best;
-        });
-        const minX = glyphBand.minX;
-        const maxX = glyphBand.maxX;
-        const minY = glyphBand.top;
-        const maxY = glyphBand.bottom;
-        // One device-pixel breathing room keeps the yellow mark visible
-        // without inheriting the PDF text line's excessive vertical metrics.
-        const left = canvasRect.left + (x0 + minX) / scaleX;
-        const top = canvasRect.top + (y0 + minY) / scaleY;
-        const right = canvasRect.left + (x0 + maxX + 1) / scaleX;
-        const bottom = canvasRect.top + (y0 + maxY + 1) / scaleY;
+        // A single word Range belongs to one text line. Center a compact mark
+        // inside that exact line box so it cannot drift onto the next sentence.
+        const markHeight = Math.min(rect.height, rect.height * 0.72);
+        const top = rect.top + (rect.height - markHeight) / 2;
+        const left = (rect.left - pageRect.left) / pageScaleX;
+        const localTop = (top - pageRect.top) / pageScaleY;
+        const width = rect.width / pageScaleX;
+        const height = markHeight / pageScaleY;
+        if (![left, localTop, width, height].every(Number.isFinite) ||
+            width <= 0 || height <= 0) return;
+
         const fragment = document.createElement("span");
         fragment.className = "spoken-word-fragment";
-        fragment.style.left = ((left - pageRect.left) / pageScaleX - 1) + "px";
-        fragment.style.top = ((top - pageRect.top) / pageScaleY - 1) + "px";
-        fragment.style.width = ((right - left) / pageScaleX + 2) + "px";
-        fragment.style.height = ((bottom - top) / pageScaleY + 2) + "px";
+        fragment.style.left = left + "px";
+        fragment.style.top = localTop + "px";
+        fragment.style.width = width + "px";
+        fragment.style.height = height + "px";
         group.appendChild(fragment);
       });
+
       if (!group.childElementCount) return false;
       pageInfo.highlightLayer.appendChild(group);
       pageInfo.activeWordMark = group;
@@ -289,7 +222,6 @@
       return false;
     }
   }
-
 
   function showEvidenceSentence(id) {
     const index = sentences.findIndex(sentence => String(sentence.id) === String(id));
